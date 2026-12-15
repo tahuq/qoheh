@@ -1,0 +1,5 @@
+{
+  "name": "qoheh",
+  "version": "0.1.0",
+  "description": "Schema ref checks for XML documents (typescript, single file, no dependencies)"
+}
