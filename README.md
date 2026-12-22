@@ -1,91 +1,97 @@
-# qoheh
+# cuvos
 
-Lint-style schema ref checks for XML documents, implemented in TypeScript with zero dependencies.
+Small Python command for ipv6 count across URLs, written so the output can be committed and diffed.
 
-Schema ref checks for XML documents (typescript, single file, no dependencies)
+cuvos - ipv6 count for URLs, in Python
+
 
 ## Documentation
 
-- [Usage](./USAGE.md)
-- [Design](./DESIGN.md)
-- [Releases](https://github.com/tahuq/qoheh/releases)
-- [Wiki](https://github.com/tahuq/qoheh/wiki)
+- [Usage guide](./USAGE.md): commands, flags and exit codes
+- [Design notes](./DESIGN.md): scope and the decisions behind the output format
+- [FAQ](./FAQ.md): common questions about ipv6 count
+- [Changelog](./CHANGELOG.md): what changed in each release
+- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
+- [Releases](https://github.com/gomyx/cuvos/releases) and [wiki](https://github.com/gomyx/cuvos/wiki)
 
-## The problem
+## Motivation
 
-Edge cases drive this project. Example one: external entities can read local files if the parser resolves them (XXE). Example two: namespace prefixes are arbitrary; only the URI identifies the namespace.
+Background. Default ports (80, 443) are usually dropped in canonical form. On top of that, internationalized domain names are compared in punycode form.
 
-## Quick start
+## Running it
 
 ```sh
-npx qoheh sample.xml
+python -m cuvos sample.url
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--stop", "sample.xml"]);
+code = run(["--write", "sample.url"])
+raise SystemExit(code)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Checks
+## What it catches
 
-- CDATA sections and escaped text are equivalent after parsing.
-- An XML declaration's encoding must match the actual bytes.
-- Attribute order is not significant, so canonical form needs sorting.
-- Whitespace between elements may or may not be significant.
+- A path of /a/../b normalizes to /b, which some proxies skip.
+- Percent-encoding is case-insensitive in hex digits but many tools compare bytes.
+- Query parameter order is not significant to most servers but breaks naive caching.
+- The WHATWG URL standard and RFC 3986 parse some inputs differently.
 
-## Setup
+## Getting it
 
 ```sh
-npm install github:tahuq/qoheh
+pip install git+https://github.com/gomyx/cuvos
 ```
 
-Zero dependencies; requires Node 20 or newer.
+Single file, standard library only. Works on Python 3.10 or newer.
 
-## Command-line options
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--stop` | halt after the first failing check |
-| `--no-output` | only the exit status matters |
-| `--apply` | write fixes to a new file |
-| `--from-stdin` | take input on standard input |
+| `--format ndjson` | one JSON object per finding |
+| `--silent` | suppress output; rely on the exit code |
+| `-` | read from stdin |
+| `--write` | save a repaired copy as <input>.fixed |
+| `--limit N` | inspect at most N URLs |
 
-## Not supported
+## Known gaps
 
-Regional variants are recognised but not normalised.
+Speed is secondary to correct, repeatable results.
 
-## Reporting issues
+## Helping out
 
-Please paste the exact input; most bugs are edge cases.
+Patches with a fixture are easy to merge.
 
-## Reference
+## Notes on URLs
 
-External entities can read local files if the parser resolves them (XXE). Namespace prefixes are arbitrary; only the URI identifies the namespace. CDATA sections and escaped text are equivalent after parsing. An XML declaration's encoding must match the actual bytes. Attribute order is not significant, so canonical form needs sorting. Whitespace between elements may or may not be significant.
+Default ports (80, 443) are usually dropped in canonical form. Internationalized domain names are compared in punycode form. A path of /a/../b normalizes to /b, which some proxies skip. Percent-encoding is case-insensitive in hex digits but many tools compare bytes. Query parameter order is not significant to most servers but breaks naive caching. The WHATWG URL standard and RFC 3986 parse some inputs differently.
 
-## Example run
+## Sample output
 
 ```
-[OK] qoheh element=1 external entities can read local files if the parser resolve
-[FIXABLE] qoheh element=2 namespace prefixes are arbitrary; only the URI identifies th
-[OK] qoheh element=3 CDATA sections and escaped text are equivalent after parsing
-[OK] qoheh element=4 an XML declaration's encoding must match the actual bytes
-[OK] qoheh element=5 attribute order is not significant, so canonical form needs 
-[WARN] qoheh element=6 whitespace between elements may or may not be significant
+cuvos [note] URL #1: default ports (80, 443) are usually dropped in canonical for
+cuvos [pass] URL #2: internationalized domain names are compared in punycode form
+cuvos [repair] URL #3: a path of /a/../b normalizes to /b, which some proxies skip
+cuvos [note] URL #4: percent-encoding is case-insensitive in hex digits but many 
+cuvos [repair] URL #5: query parameter order is not significant to most servers but
+cuvos [pass] URL #6: the WHATWG URL standard and RFC 3986 parse some inputs diffe
+cuvos [pass] URL #7: default ports (80, 443) are usually dropped in canonical for
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Unclear input is flagged rather than interpreted. Everything is a command-line option. Stable ordering of results.
+Strict by default, with flags to loosen. Ambiguity is reported, never guessed. Output is ordered and reproducible.
 
-## Releases
+## History
 
-- No release yet.
+- v0.1.0: initial tagged release.
